@@ -1,7 +1,7 @@
 import torch
 
 
-class TorchInterpolator:
+class TorchInterpolant:
     """Interpolator object that provides N-dimensional interpolation between monotonically
     increasing sample points, with extrapolation beyond sample points.
 

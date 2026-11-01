@@ -469,8 +469,8 @@ wheels = [
 ]
 
 [[package]]
-name = "torchinterp"
-version = "0.1.0"
+name = "torchinterpolant"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "torch" },
