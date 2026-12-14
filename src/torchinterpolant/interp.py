@@ -1,9 +1,7 @@
-from functools import partial
-
 import torch
 
 
-class TorchInterpolant:
+class TorchInterpolant(torch.nn.Module):
     """Interpolator object that provides N-dimensional interpolation between monotonically
     increasing sample points, with extrapolation beyond sample points.
 
@@ -27,26 +25,18 @@ class TorchInterpolant:
         method: str = "linear",
         extrapolate: str = "linear",
     ):
+        super().__init__()
         self.dim = dim
-        self.xp = xp.squeeze()
-        self.fp = fp.squeeze()
+        self.register_buffer("xp",xp.squeeze())
         if self.xp.ndim != 1:
             raise ValueError("Expected an xp tensor that can be squeezed to 1D")
         if torch.any(self.xp.diff() <= 0):
             raise ValueError("Expected a monotonically increasing xp tensor")
-        if fp.ndim == 1:
-            self.singleDimOutput = True
-            if self.fp.shape != self.xp.shape:
-                raise ValueError(
-                    "fp size incompatible with xp size; fp[dim] and xp must match"
-                )
-        else:
-            self.fp = fp.movedim(self.dim, 0)
-            self.singleDimOutput = False
-            if self.fp.shape[0] != self.xp.shape[0]:
-                raise ValueError(
-                    "fp size incompatible with xp size; fp[dim] and xp must match"
-                )
+        self.register_buffer("fp",fp.movedim(self.dim, 0))
+        if self.fp.shape[0] != self.xp.shape[0]:
+            raise ValueError(
+                "fp size incompatible with xp size; fp[dim] and xp must match"
+            )
         self.method = method
         if method == "nearest":
             self.extrapolate = "constant"
@@ -60,7 +50,7 @@ class TorchInterpolant:
             math_xp = self.xp.reshape((-1,) + (1,) * (self.fp.ndim - 1))
             slope_tensor = torch.diff(self.fp, dim=0) / torch.diff(math_xp, dim=0)
             offset_tensor = self.fp[:-1] - slope_tensor * math_xp[:-1]
-            self.param_tensor = torch.stack((slope_tensor, offset_tensor), dim=1)
+            self.register_buffer("param_tensor",torch.stack((slope_tensor, offset_tensor), dim=1))
             self.linear_index_lim = self.param_tensor.shape[0] - 1
 
             def infer_val(val: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
@@ -76,19 +66,7 @@ class TorchInterpolant:
 
             self.index_infer = infer_val
 
-    def __call__(self, x: torch.Tensor) -> torch.Tensor:
-        """Returns the one-dimensional piecewise linear interpolant evaluated at :math:`x`.
-
-        Args:
-            x: The :math:`x`-coordinates at which to evaluate the interpolated
-                values.
-
-        Returns:
-            The interpolated values, same size as `x`.
-        """
-        return self.interpolate(x)
-
-    def interpolate(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Returns the one-dimensional piecewise linear interpolant evaluated at :math:`x`.
 
         Args:
@@ -121,8 +99,7 @@ class TorchInterpolant:
             indices = torch.argmin(diffRows, dim=-1, keepdim=False)
             result = self.index_infer(indices)
 
-        if not self.singleDimOutput:
-            result = result.movedim(0, self.dim)
         if singleInference:
-            result = result.squeeze()
+            result = result.squeeze(dim=0)
+        result = result.movedim(0, self.dim)
         return result
