@@ -2,7 +2,8 @@ import torch
 from torchcache import torchcache
 
 
-@torchcache()
+#1 MB of cache is almost always enough
+@torchcache(persistent=False, max_memory_cache_size=1e6)
 class TorchInterpolant(torch.nn.Module):
     """Interpolator object that provides N-dimensional interpolation between monotonically
     increasing sample points, with extrapolation beyond sample points.
