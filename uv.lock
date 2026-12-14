@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [[package]]
@@ -469,11 +469,20 @@ wheels = [
 ]
 
 [[package]]
+name = "torchcache"
+version = "0.5.0"
+source = { git = "https://github.com/lviornery/torchcache?rev=5eb16ae7bf37fd829821a0523d5ffe5e64890708#5eb16ae7bf37fd829821a0523d5ffe5e64890708" }
+dependencies = [
+    { name = "torch" },
+]
+
+[[package]]
 name = "torchinterpolant"
-version = "1.0.0"
+version = "3.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "torch" },
+    { name = "torchcache" },
 ]
 
 [package.dev-dependencies]
@@ -482,7 +491,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "torch", specifier = ">=2.14.1" }]
+requires-dist = [
+    { name = "torch", specifier = ">=2.14.1" },
+    { name = "torchcache", git = "https://github.com/lviornery/torchcache?rev=5eb16ae7bf37fd829821a0523d5ffe5e64890708" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.1.1" }]

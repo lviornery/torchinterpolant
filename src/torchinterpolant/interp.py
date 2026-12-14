@@ -1,6 +1,8 @@
 import torch
+from torchcache import torchcache
 
 
+@torchcache()
 class TorchInterpolant(torch.nn.Module):
     """Interpolator object that provides N-dimensional interpolation between monotonically
     increasing sample points, with extrapolation beyond sample points.
