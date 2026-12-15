@@ -51,6 +51,7 @@ class TorchInterpolant(torch.nn.Module):
             slope_tensor = torch.diff(self.fp, dim=0) / torch.diff(math_xp, dim=0)
             offset_tensor = self.fp[:-1] - slope_tensor * math_xp[:-1]
             self.register_buffer("param_tensor",torch.stack((slope_tensor, offset_tensor), dim=1))
+            self.linear_index_lim = self.param_tensor.shape[0] - 1
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Returns the one-dimensional piecewise linear interpolant evaluated at :math:`x`.
