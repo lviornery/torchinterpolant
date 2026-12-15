@@ -51,20 +51,6 @@ class TorchInterpolant(torch.nn.Module):
             slope_tensor = torch.diff(self.fp, dim=0) / torch.diff(math_xp, dim=0)
             offset_tensor = self.fp[:-1] - slope_tensor * math_xp[:-1]
             self.register_buffer("param_tensor",torch.stack((slope_tensor, offset_tensor), dim=1))
-            self.linear_index_lim = self.param_tensor.shape[0] - 1
-
-            def infer_val(val: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
-                i_x_tensor = val
-                i_param_tensor = self.param_tensor[index]
-                return i_param_tensor[0] * i_x_tensor + i_param_tensor[1]
-
-            self.linear_infer = torch.vmap(infer_val)
-        else:
-
-            def infer_val(tensor_indices: torch.Tensor) -> torch.Tensor:
-                return torch.index_select(self.fp, 0, tensor_indices)
-
-            self.index_infer = infer_val
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Returns the one-dimensional piecewise linear interpolant evaluated at :math:`x`.
@@ -91,15 +77,17 @@ class TorchInterpolant(torch.nn.Module):
             # so if xp = [0,1,2], x = 0.5, indices = [0], s_t[0]*x + o_t[0]
             indices = torch.searchsorted(self.xp, x, right=False) - 1
             indices = indices.clamp(min=0, max=self.linear_index_lim)
-            result = self.linear_infer(x, indices)
+            params = self.param_tensor.index_select(0,indices)
+            exp_x = x.reshape((-1,) + (1,) * (self.fp.ndim - 1))
+            result = params[:, 0] * exp_x + params[:, 1]
         else:
-            # each entry in diffrows is a minimizable tensor of time differences
-            diffRows = torch.abs(x.unsqueeze(1) - self.xp.unsqueeze(0))
-            # each index in indices is the closest time-index over xp for each time in x
-            indices = torch.argmin(diffRows, dim=-1, keepdim=False)
-            result = self.index_infer(indices)
+            hi = torch.searchsorted(self.xp, x)
+            lo = (hi - 1).clamp(min=0)
+            hi = hi.clamp(max=self.xp.numel() - 1)
+            use_lo = (x - self.xp[lo]) <= (self.xp[hi] - x)           # <= keeps first-wins on ties
+            idx = torch.where(use_lo, lo, hi)
+            result = self.fp.index_select(0, idx)   
 
         if singleInference:
-            result = result.squeeze(dim=0)
-        result = result.movedim(0, self.dim)
-        return result
+            return result.squeeze(dim=0)
+        return result.movedim(0, self.dim)
